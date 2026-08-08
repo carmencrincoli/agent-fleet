@@ -62,7 +62,7 @@ Ordering and provenance live here, not in the filename.
 ---
 title: Trim UnifiedAzureContextManager cold-import cost
 plan_id: reduce-uacm-startup-time      # == filename stem == digest key
-status: draft | in-progress | complete | abandoned | superseded
+status: complete                       # draft | in-progress | complete | abandoned | superseded
 created: 2026-08-07T16:12:00Z
 started: 2026-08-07T16:40:00Z
 completed: 2026-08-07T18:05:00Z        # authoritative for implementation order
