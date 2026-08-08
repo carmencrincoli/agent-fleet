@@ -1,30 +1,39 @@
 ---
-description: "Fleet agents and autonomous loop. Planner, Researcher, Critic, Validator agents with fleet-loop skill."
+description: "Fleet phases and their native Copilot bindings. @validator is the only custom agent; every other phase binds to a native agent or mode via fleet-capabilities."
 applyTo: "**"
 ---
-# Fleet — Multi-Agent Loop
+# Fleet — Native-Bound Agent Loop
 
-This workspace has a fleet of 4 read-only agents orchestrated by the `fleet-loop` skill.
+This workspace runs a fleet loop orchestrated by the `fleet-loop` skill. It is **Copilot-app-native
+with no fallbacks by design**: every phase binds to a native agent or mode except CEARFS scoring, which
+has no native equivalent. **`@validator` is the only custom agent.**
 
-## Agents
-| Agent | Role | Rules |
-|-------|------|-------|
-| @planner | Creates plans with acceptance criteria | Plan only, never implement |
-| @researcher | Searches code/docs for context; emits a digest JSON | Research only, never modify |
-| @critic | Critiques the PLAN — assumptions, scope, ordering, deps, over-engineering | Critique only, never implement |
-| @validator | Checks finished work against criteria (CEARFS PASS/FAIL) | Validate only, never fix |
+## Phase bindings
+Authoritative table: `fleet-capabilities.instructions.md`. Short form:
 
-**Critic vs validator**: @critic is a **pre-build** gate (is the plan right + simple?), runs after research
-and only when the trigger policy fires (see `fleet-loop`); @validator is the **post-build** CEARFS gate
-(was it built right?). They do not overlap — the critic never scores CEARFS or nitpicks style.
+| Phase | Executor | Role |
+|-------|----------|------|
+| plan | `/plan` mode → `exit_plan_mode`, or `plan-management` on a cold start | Plan with acceptance criteria, `Depends on:`, `Files:` |
+| research | `explore` | Gather context; non-trivial plans only |
+| pre-build gate | `rubber-duck` | Assumptions, scope, YAGNI, coherence → `pass\|warning\|blocking` |
+| evidence | `code-review` (C,E) · `security-review` (S) · `explore` (A,F) · `task` (R) | Supply evidence to the judge |
+| score | **`@validator`** | CEARFS PASS/FAIL per task — never fixes |
+
+**Pre-build vs post-build**: `rubber-duck` is the **pre-build** gate (is the plan right + simple?) and
+runs only when the plan was *not* human-approved via `/plan` and the trigger policy fires.
+`@validator` is the **post-build** CEARFS gate (was it built right?). They do not overlap — the
+pre-build gate never scores CEARFS or nitpicks style.
 
 ## Invoking the Fleet
 Say any of: "run fleet", "fleet loop", "autonomous loop"
-→ Invokes the `fleet-loop` skill → Plan → Research → Digest → Critique → Execute → Validate loop
+→ Invokes the `fleet-loop` skill → Plan → Research → Digest → Gate → Execute → Evidence → Score
 
 ## Loop Rules
-- Every task must have acceptance criteria
-- The research digest (`plans/digests/<plan-id>.json`) is advisory — read first, but still search when stale
-- Validation is mandatory — no task is done until @validator says PASS
-- On critic FAIL (blocking): revise the plan (max 2 cycles). On validator FAIL: fix and re-validate (max 3)
+- Every task must have acceptance criteria, plus `Depends on:` and `Files:`
+- A plan approved via `/plan` skips the pre-build gate — do not gate the same plan twice
+- The research digest (`<DIGEST_DIR>/<plan-id>.json`) is written only for **multi-session** plans; it is
+  advisory — read first, but still search when stale
+- `@validator` judges **supplied evidence**; it investigates directly only to fill gaps
+- Validation is mandatory — no task is done until `@validator` says PASS
+- On `blocking`: revise the plan (max 2 cycles). On validator FAIL: fix and re-validate (max 3)
 - On ALL PASS: commit and report

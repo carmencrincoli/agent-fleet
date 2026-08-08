@@ -1,9 +1,10 @@
 # SETUP.md — Fleet Installer (read this, then act)
 
 You are an AI agent installing the **agent fleet** into the current project. This file is an executable
-runbook: read it fully, then perform the steps. The fleet is a set of read-only Copilot CLI sub-agents
-(planner / researcher / critic / validator) plus an orchestration skill that runs
-**Plan → Research → Digest → Critique → Execute → Validate**, gated by a CEARFS quality rubric.
+runbook: read it fully, then perform the steps. The fleet binds each phase of a
+**Plan → Research → Digest → Gate → Execute → Evidence → Score** loop to a **native** GitHub Copilot
+agent or mode, and ships exactly **one custom agent** (`@validator`) for the CEARFS quality rubric —
+the only capability with no native equivalent.
 
 Everything you install lives under `payload/` in this distribution. The install is just: copy `payload/`
 into the target repo (mapping `dot-github/` -> `.github/`, see below), then fill in **one** config file.
@@ -16,14 +17,19 @@ into the target repo (mapping `dot-github/` -> `.github/`, see below), then fill
 > If you (an agent) are building/storing this fleet by reading a repo, always keep the source folder named
 > `dot-github/` and only expand it to `.github/` at the install destination.
 
+> **Native agents are assumed present.** This fleet runs exclusively in the GitHub Copilot app, where
+> `/plan` mode, `explore`, `rubber-duck`, `code-review`, `security-review`, and `task` are always
+> available. **Do not probe for them and do not build fallbacks** — if one is ever replaced, adoption is
+> a one-row edit in `.github/instructions/fleet-capabilities.instructions.md`.
+
 ---
 
 ## Detect the mode first
 
-- **Fresh install** — the target repo has no `.github/agents/{planner,researcher,critic,validator}.agent.md`.
-  Do a full copy.
+- **Fresh install** — the target repo has no `.github/agents/validator.agent.md`. Do a full copy.
 - **Update / upgrade** — some fleet files already exist. Do a careful merge (see "Updating an existing
-  fleet"). **Never blindly overwrite** a customized `fleet-config.instructions.md`.
+  fleet"). **Never blindly overwrite** a customized `fleet-config.instructions.md`, and **do remove**
+  the retired agent files listed there.
 
 ---
 
@@ -32,15 +38,15 @@ into the target repo (mapping `dot-github/` -> `.github/`, see below), then fill
 Copy the payload into the target repo, **renaming `dot-github` -> `.github`** as you go:
 
 ```
-payload/dot-github/agents/planner.agent.md         -> .github/agents/planner.agent.md
-payload/dot-github/agents/researcher.agent.md       -> .github/agents/researcher.agent.md
-payload/dot-github/agents/critic.agent.md           -> .github/agents/critic.agent.md
-payload/dot-github/agents/validator.agent.md        -> .github/agents/validator.agent.md
-payload/dot-github/skills/fleet-loop/SKILL.md       -> .github/skills/fleet-loop/SKILL.md
+payload/dot-github/agents/validator.agent.md         -> .github/agents/validator.agent.md
+payload/dot-github/skills/fleet-loop/SKILL.md        -> .github/skills/fleet-loop/SKILL.md
 payload/dot-github/skills/plan-management/SKILL.md   -> .github/skills/plan-management/SKILL.md
 payload/dot-github/instructions/*.instructions.md    -> .github/instructions/
 payload/plans/digests/README.md                      -> plans/digests/README.md
 ```
+
+`instructions/` contains: `fleet-config`, `fleet-capabilities`, `fleet`, `plan`, `quality-rubric`,
+`quality-rubric.detail`.
 
 Create parent directories as needed. Do not copy this `SETUP.md` or the dist `README.md` into the target.
 
@@ -77,10 +83,28 @@ references `fleet-config` instead of hard-coding paths/commands.
 ## Step 3 — Updating an existing fleet (merge, don't clobber)
 
 If the target already has a fleet:
+
+- **Remove retired agents (REQUIRED).** Fleet 2.x replaced three custom agents with natives. A
+  copy-only upgrade leaves orphans behind that shadow the native bindings, so delete them explicitly:
+  ```
+  .github/agents/planner.agent.md      -> deleted (superseded by /plan mode)
+  .github/agents/researcher.agent.md   -> deleted (superseded by the explore agent)
+  .github/agents/critic.agent.md       -> deleted (superseded by rubber-duck; its verdict contract
+                                          now lives in .github/skills/fleet-loop/SKILL.md)
+  ```
+  ```powershell
+  Remove-Item (Join-Path $dest ".github\agents\planner.agent.md"),
+              (Join-Path $dest ".github\agents\researcher.agent.md"),
+              (Join-Path $dest ".github\agents\critic.agent.md") -Force -ErrorAction SilentlyContinue
+  ```
 - **`fleet-config.instructions.md`**: if it already exists, KEEP the existing values; only add any new keys
-  introduced by this version. Never overwrite the human's configured paths/commands.
-- **Agent files / skills / rubric**: these are the upgrade payload — overwrite them with the new versions,
-  but first check `git diff` for any local customizations the human made and preserve them (ask if unsure).
+  introduced by this version. Never overwrite the human's configured paths/commands. (Fleet 2.x adds
+  **no** new keys — leave it entirely alone.)
+- **Agent file / skills / rubric / `fleet-capabilities`**: these are the upgrade payload — overwrite them
+  with the new versions, but first check `git diff` for any local customizations the human made and
+  preserve them (ask if unsure).
+- **Existing plans**: plans written before 2.x lack the `Depends on:` / `Files:` fields. That is fine —
+  the loop falls back to serial execution when they're missing. Don't rewrite old plans.
 - **`plans/` and `plans/digests/`**: never delete existing plans or digests.
 - If the target has extra fleet agents not in this dist (e.g. project-specific specialists), leave them
   untouched.
@@ -89,15 +113,18 @@ If the target already has a fleet:
 
 ## Step 4 — Verify the install
 
-1. **Frontmatter loads**: each `*.agent.md` has valid YAML frontmatter (`name`, `description`, `tools`);
-   each `SKILL.md` has `name` + `description`.
-2. **Config resolves**: `fleet-config.instructions.md` has concrete values (no leftover placeholders) and
+1. **Frontmatter loads**: `validator.agent.md` has valid YAML frontmatter (`name`, `description`,
+   `tools`); each `SKILL.md` has `name` + `description`; each `*.instructions.md` has `description`.
+2. **Retired agents are gone**: no `planner.agent.md`, `researcher.agent.md`, or `critic.agent.md`
+   remains under `.github/agents/`. `validator.agent.md` should be the only file there.
+3. **Config resolves**: `fleet-config.instructions.md` has concrete values (no leftover placeholders) and
    the `TEST_COMMAND` actually runs in this repo (or is `N/A`).
-3. **Digest parses**: write a tiny sample digest and confirm it parses (e.g. PowerShell `ConvertFrom-Json`)
+4. **Cross-references resolve**: every fleet file path referenced by another fleet file exists.
+5. **Digest parses**: write a tiny sample digest and confirm it parses (e.g. PowerShell `ConvertFrom-Json`)
    with keys `schema_version`, `plan_id`, `relevant_files`.
-4. **Smoke test the loop** (optional but recommended): give the fleet a trivial mission ("add a one-line
-   note to the README") and confirm Plan → (Research → Digest) → Critique-skip (trivial) → Execute →
-   Validate runs end-to-end.
+6. **Smoke test the loop** (optional but recommended): give the fleet a trivial mission ("add a one-line
+   note to the README") and confirm it runs end-to-end — and that it correctly *skips* research, the
+   digest, the pre-build gate, and the evidence fan-out for work that small.
 
 Report what you installed, the `fleet-config` values you set, and anything the human should confirm.
 
@@ -108,24 +135,25 @@ Report what you installed, the `fleet-config` values you set, and anything the h
 | File | Role | Edit per project? |
 |------|------|-------------------|
 | `.github/instructions/fleet-config.instructions.md` | **Single config**: source/test dirs + test/coverage/lint commands | **YES — the only required edit** |
-| `.github/instructions/fleet.instructions.md` | Always-loaded fleet roster + loop rules (thin stub) | No |
+| `.github/instructions/fleet-capabilities.instructions.md` | **Single adoption point**: phase → native binding table, invocation gates, parallelism rules, `FLEET_VERSION` | No — edit only to adopt a new native |
+| `.github/instructions/fleet.instructions.md` | Always-loaded phase-binding summary + loop rules (thin stub) | No |
 | `.github/instructions/plan.instructions.md` | Always-loaded AI-DLC guardrail stub (triggers plan-management) | No |
 | `.github/instructions/quality-rubric.instructions.md` | CEARFS rubric stub (6 dims, each ≥3) | No |
 | `.github/instructions/quality-rubric.detail.instructions.md` | Full CEARFS scoring guide (R dim reads `fleet-config`) | No |
-| `.github/agents/planner.agent.md` | Creates the plan (tasks + acceptance criteria) | No |
-| `.github/agents/researcher.agent.md` | Gathers context; emits the advisory digest JSON | No |
-| `.github/agents/critic.agent.md` | Pre-build plan gate (assumptions/scope/YAGNI); `pass\|warning\|blocking` | No |
-| `.github/agents/validator.agent.md` | Post-build CEARFS gate (PASS/FAIL per task) | No |
-| `.github/skills/fleet-loop/SKILL.md` | Orchestration loop + canonical digest schema/lifecycle | No |
-| `.github/skills/plan-management/SKILL.md` | Plan creation + AI-DLC validation guardrail | No |
+| `.github/agents/validator.agent.md` | **The only custom agent** — judges CEARFS from supplied evidence (PASS/FAIL per task) | No |
+| `.github/skills/fleet-loop/SKILL.md` | Orchestration loop, native bindings, `rubber-duck` output contract, canonical digest schema/lifecycle | No |
+| `.github/skills/plan-management/SKILL.md` | Plan creation, AI-DLC guardrail, plan output contract (`Depends on:` / `Files:`) | No |
 | `plans/digests/README.md` | Documents the digest convention | No |
 
 ---
 
 ## How to use the fleet after install
 
-- **Create a plan**: say "create a plan for X" → plan-management writes `plans/NNN-*.md`.
-- **Run the loop**: say "run fleet" / "fleet loop" → runs the full Plan→…→Validate loop.
-- **Standalone critique**: hand the critic a plan for a pre-build review.
-- The research **digest** is written to `<DIGEST_DIR>/<plan-id>.json`; it's advisory — agents read it first
-  but still search when it's thin or stale.
+- **Create a plan**: use `/plan` mode (preferred — its approval doubles as the pre-build gate), or say
+  "create a plan for X" → plan-management writes `<PLAN_DIR>/NNN-*.md`.
+- **Run the loop**: say "run fleet" / "fleet loop" → runs the full loop. A plan already approved via
+  `/plan` skips the pre-build gate; a cold start runs `rubber-duck` when the trigger policy fires.
+- **Standalone critique**: hand `rubber-duck` a plan for a pre-build review (see the verbatim output
+  contract in `fleet-loop/SKILL.md` if you want a parseable verdict).
+- The research **digest** is written to `<DIGEST_DIR>/<plan-id>.json` for **multi-session plans only**;
+  it's advisory — readers consult it first but still search when it's thin or stale.

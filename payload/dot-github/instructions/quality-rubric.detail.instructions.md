@@ -45,6 +45,11 @@ description: "Quality rubric detail, CEARFS scoring guide, dimension definitions
 > (see `fleet-config.instructions.md`) have corresponding test files, and the `fleet-config` `TEST_COMMAND`
 > passes. R < 3 is automatic if code ships without tests. If `TEST_COMMAND` is `N/A` (no test toolchain),
 > judge R by inspection (error handling, edge cases) instead.
+>
+> **Who runs it**: in the fleet loop the test gate is executed by the native `task` agent, which runs
+> `TEST_COMMAND` and `COVERAGE_COMMAND` and hands the result to `@validator` as R evidence. The
+> validator scores from that output rather than running the commands itself. When `task` was not run —
+> because `TEST_COMMAND` is `N/A` — the inspection fallback above applies.
 
 ### F — Formatting
 | Score | Description |

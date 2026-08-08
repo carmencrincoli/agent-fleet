@@ -21,11 +21,26 @@ Every plan involving AI-assisted work MUST include an AI validation section befo
 ## Plan Creation Workflow
 
 ### 1. Create Plan File
-- Location: `Plans/NNN-plan-[short-name].md`
+- Location: `<PLAN_DIR>/NNN-plan-[short-name].md` (see `fleet-config.instructions.md`; default `plans/`)
 - Number sequentially: 001, 002, 003...
 - Include: Tasks, acceptance criteria, AI validation section
 
-### 2. Plan Template
+### 2. Plan output contract (required)
+Every task MUST declare its dependencies and the files it will touch. Together these form the
+dependency graph that the `fleet-loop` skill reads to decide whether tasks can run in parallel
+sessions. A bare linear ordering is not enough — it cannot distinguish "task 2 follows task 1" from
+"task 2 *depends on* task 1".
+
+| Field | Values | Purpose |
+|-------|--------|---------|
+| `Depends on:` | `none` or `Task N, N` | Which tasks must complete first |
+| `Files:` | comma-separated paths (or `TBD`) | What the task will touch; two tasks may only run in parallel if these sets are **disjoint** |
+
+Use `none` explicitly rather than omitting `Depends on:` — an omitted field is treated as unknown, and
+`fleet-loop` falls back to serial execution rather than guessing. Use `TBD` for `Files:` only when the
+paths genuinely cannot be known in advance; it also forces serial execution.
+
+### 3. Plan Template
 ```markdown
 # Plan NNN — [Title]
 
@@ -45,8 +60,12 @@ Every plan involving AI-assisted work MUST include an AI validation section befo
 
 ## Tasks
 - [ ] Task 1: [description]
+  - Depends on: none
+  - Files: path/to/a.ext, path/to/b.ext
   - Verify: [how to confirm this is correct]
 - [ ] Task 2: [description]
+  - Depends on: Task 1
+  - Files: path/to/c.ext
   - Verify: [how to confirm this is correct]
 
 ## Status
@@ -54,7 +73,7 @@ Every plan involving AI-assisted work MUST include an AI validation section befo
 - Status: Draft / In Progress / Complete / Archived
 ```
 
-### 3. Execution Workflow
+### 4. Execution Workflow
 When user says "work on plan [ID]":
 1. Read the plan file
 2. Find the next incomplete task
@@ -68,7 +87,8 @@ When user says "work on plan [ID]":
 - NEVER skip verification steps
 - NEVER mark a task complete without running its verify step
 - If verification fails, iterate — don't move on
-- Archive completed plans (move to `Plans/archive/`)
+- Every task MUST carry `Depends on:` and `Files:` (see the plan output contract above)
+- Archive completed plans (move to `<PLAN_DIR>/archive/`)
 
 ### Mandatory Test Rule
 Any plan that **creates or modifies** files in the project's `SOURCE_DIRS` (see
