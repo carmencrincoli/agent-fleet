@@ -31,7 +31,7 @@ Say any of: "run fleet", "fleet loop", "autonomous loop"
 ## Loop Rules
 - Every task must have acceptance criteria, plus `Depends on:` and `Files:`
 - A plan approved via `/plan` skips the pre-build gate — do not gate the same plan twice
-- The research digest (`<DIGEST_DIR>/<plan-id>.json`) is written only for **multi-session** plans; it is
+- The research digest (`<DIGEST_DIR>/<slug>.json`) is written only for **multi-session** plans; it is
   advisory — read first, but still search when stale
 - `@validator` judges **supplied evidence**; it investigates directly only to fill gaps
 - Validation is mandatory — no task is done until `@validator` says PASS

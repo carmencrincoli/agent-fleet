@@ -21,8 +21,8 @@ to match the local project, and the whole fleet adapts.
 | `COVERAGE_COMMAND` | `pytest --cov --cov-fail-under=60` | Coverage gate that must not regress. Or `N/A`. |
 | `COVERAGE_FLOOR` | `60` | Minimum coverage percent (informational). |
 | `LINT_COMMAND` | `N/A` | Optional pre-commit lint/format (e.g. `ruff check . && ruff format --check .`). Or `N/A`. |
-| `PLAN_DIR` | `plans/` | Where numbered plans live (`plans/NNN-*.md`). |
-| `DIGEST_DIR` | `plans/digests/` | Where research digests are written (`<DIGEST_DIR>/<plan-id>.json`). |
+| `PLAN_DIR` | `plans/` | Where plans live, as kebab-case slug files (`plans/<slug>.md` — no number prefix; ordering lives in plan frontmatter). |
+| `DIGEST_DIR` | `plans/digests/` | Where research digests are written (`<DIGEST_DIR>/<slug>.json`). |
 
 ## Examples for other stacks
 - **Go**: `SOURCE_DIRS=./...`, `TEST_COMMAND=go test ./...`, `COVERAGE_COMMAND=N/A`.

@@ -1,7 +1,12 @@
 # plans/digests/
 
 Plan-scoped **research digests** written by the fleet loop. One file per plan:
-`plans/digests/<plan-id>.json` (e.g. `071.json`).
+`plans/digests/<slug>.json` (e.g. `strip-azure-powershell.json`).
+
+The `<slug>` is the plan's `plan_id`, which equals its filename stem — so plan
+`plans/strip-azure-powershell.md` pairs with digest `plans/digests/strip-azure-powershell.json`. One
+human-readable key, no separate identifier to keep in sync. Digests for legacy `NNN-*` plans keep
+their original key; don't rename them.
 
 - **Producer**: the native `explore` agent gathers the context; the **primary** synthesizes the digest
   JSON from that report and writes it here. (`explore` returns prose, not schema-conformant JSON.)

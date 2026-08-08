@@ -103,11 +103,39 @@ If the target already has a fleet:
 - **Agent file / skills / rubric / `fleet-capabilities`**: these are the upgrade payload — overwrite them
   with the new versions, but first check `git diff` for any local customizations the human made and
   preserve them (ask if unsure).
-- **Existing plans**: plans written before 2.x lack the `Depends on:` / `Files:` fields. That is fine —
-  the loop falls back to serial execution when they're missing. Don't rewrite old plans.
+- **Existing plans**: plans written before 2.x lack the `Depends on:` / `Files:` task fields and use
+  `NNN-*.md` filenames. Both are fine — the loop falls back to serial execution when the task fields
+  are missing, and readers tolerate legacy filenames. **Don't rewrite old plans.** An *optional*
+  migration is described below.
 - **`plans/` and `plans/digests/`**: never delete existing plans or digests.
 - If the target has extra fleet agents not in this dist (e.g. project-specific specialists), leave them
   untouched.
+
+### Optional — migrating legacy `NNN-*` plans to slugs
+
+**Not required, not automatic.** Fleet 2.x names plans `<PLAN_DIR>/<slug>.md` (kebab-case, no number
+prefix) because sequential numbering races when two sessions create a plan at once. Legacy plans keep
+working as-is; migrate only if you want the whole directory consistent.
+
+Per plan:
+1. Rename `007-strip-azure-powershell.md` → `strip-azure-powershell.md` (`git mv`, to keep history).
+2. Add frontmatter — `title`, `plan_id` (= the new stem), `status`, `created`, `started`, `completed`,
+   `branch`, `supersedes`, `superseded_by`, `depends_on`. See `plan-management/SKILL.md` for the
+   canonical block and what reads each field.
+3. Derive timestamps from git where possible:
+   ```powershell
+   git log --diff-filter=A --format=%aI -1 -- plans/007-strip-azure-powershell.md   # created
+   git log --format=%aI -1 -- plans/007-strip-azure-powershell.md                   # last touched
+   ```
+   Fall back to the old `## Status` section's date, then to a best guess — mark guesses in the plan
+   body rather than inventing precision.
+4. Fold the old `## Status` section into frontmatter and delete it. Map `Archived` → `status: complete`
+   plus a move to `<PLAN_DIR>/archive/`; archiving is a location, not a status.
+5. Rename the matching digest to `<DIGEST_DIR>/<slug>.json` and update its `plan_id` and
+   `source_plan_path`.
+
+Migrate a plan and its digest together — a renamed plan with an unrenamed digest is worse than leaving
+both alone.
 
 ---
 
@@ -121,8 +149,11 @@ If the target already has a fleet:
    the `TEST_COMMAND` actually runs in this repo (or is `N/A`).
 4. **Cross-references resolve**: every fleet file path referenced by another fleet file exists.
 5. **Digest parses**: write a tiny sample digest and confirm it parses (e.g. PowerShell `ConvertFrom-Json`)
-   with keys `schema_version`, `plan_id`, `relevant_files`.
-6. **Smoke test the loop** (optional but recommended): give the fleet a trivial mission ("add a one-line
+   with keys `schema_version`, `plan_id`, `relevant_files` — and that `plan_id` matches its filename stem.
+6. **Plan naming**: any plans created after install are `<PLAN_DIR>/<slug>.md` (kebab-case, no `NNN-`
+   prefix) with frontmatter carrying `plan_id`, `status`, and `created`. Legacy `NNN-*.md` files may
+   remain — that is expected, not a defect.
+7. **Smoke test the loop** (optional but recommended): give the fleet a trivial mission ("add a one-line
    note to the README") and confirm it runs end-to-end — and that it correctly *skips* research, the
    digest, the pre-build gate, and the evidence fan-out for work that small.
 
@@ -150,10 +181,12 @@ Report what you installed, the `fleet-config` values you set, and anything the h
 ## How to use the fleet after install
 
 - **Create a plan**: use `/plan` mode (preferred — its approval doubles as the pre-build gate), or say
-  "create a plan for X" → plan-management writes `<PLAN_DIR>/NNN-*.md`.
+  "create a plan for X" → plan-management writes `<PLAN_DIR>/<slug>.md`, named by a kebab-case slug
+  with ordering and provenance in frontmatter.
 - **Run the loop**: say "run fleet" / "fleet loop" → runs the full loop. A plan already approved via
   `/plan` skips the pre-build gate; a cold start runs `rubber-duck` when the trigger policy fires.
+- **Resume a plan**: "work on plan `<slug>`" — a slug or a fuzzy title match both resolve.
 - **Standalone critique**: hand `rubber-duck` a plan for a pre-build review (see the verbatim output
   contract in `fleet-loop/SKILL.md` if you want a parseable verdict).
-- The research **digest** is written to `<DIGEST_DIR>/<plan-id>.json` for **multi-session plans only**;
+- The research **digest** is written to `<DIGEST_DIR>/<slug>.json` for **multi-session plans only**;
   it's advisory — readers consult it first but still search when it's thin or stale.

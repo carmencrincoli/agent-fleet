@@ -17,7 +17,7 @@ artifacts and pass context into each delegation.
 
 1. **Plan** — `/plan` mode (approved by the human), or `plan-management` on a cold start
 2. **Research** — `explore` gathers context
-3. **Digest** — *you* synthesize and write `<DIGEST_DIR>/<plan-id>.json` (multi-session plans only)
+3. **Digest** — *you* synthesize and write `<DIGEST_DIR>/<slug>.json` (multi-session plans only)
 4. **Pre-build gate** — `rubber-duck` (only when the plan was **not** human-approved)
 5. **Execute** — *you* implement each task (optionally fanned out to parallel sessions)
 6. **Evidence** — `code-review` / `security-review` / `explore` in parallel, then `task`
@@ -82,6 +82,16 @@ and its **plan output contract**: every task carries `Depends on:` and `Files:` 
 Either way the plan must have numbered tasks, acceptance criteria, and a validation command or check per
 task. If it does not, fix that before proceeding.
 
+### Plan identity and ordering
+- The plan file is `<PLAN_DIR>/<slug>.md` — a kebab-case slug, **no number or date prefix**.
+- `plan_id` == the slug == the filename stem, and is also the digest key.
+- **Implementation order comes from frontmatter `completed`** (falling back to `started`, then
+  `created`) — **never** from the filename, which carries no ordering information by design.
+- Before starting, check the plan's `depends_on`: every slug listed must have `status: complete`.
+- Keep `status` current (`draft` → `in-progress` → `complete`). The digest lifecycle reads it.
+- Legacy `NNN-*.md` plans are still readable; do not rename them. See `plan-management` for the naming
+  rules, frontmatter field set, and collision recovery.
+
 ## Phase 2: Research
 
 Delegate to **`explore`** — relevant files, conventions to follow, patterns, risks. Batch related
@@ -98,16 +108,23 @@ synthesize the digest** from its report. Do not ask `explore` for exact JSON; it
 model and has no such output contract, so demanding schema conformance invites parse failures.
 
 ### Canonical path
-`<DIGEST_DIR>/<plan-id>.json` (see `fleet-config`; default `plans/digests/`). Committed. `<plan-id>`
-matches the plan's number, e.g. `071`.
+`<DIGEST_DIR>/<slug>.json` (see `fleet-config`; default `plans/digests/`). Committed.
+
+`<slug>` is the plan's `plan_id`, which equals the plan filename's stem — one human-readable key for
+the plan file, the digest file, and the digest's `plan_id` field. For plan
+`plans/strip-azure-powershell.md` the digest is `plans/digests/strip-azure-powershell.json`.
+
+> **Legacy plans.** Installs predating the slug convention have `NNN-*.md` filenames. Tolerate them:
+> use the existing stem or number as `plan_id` and key the digest the same way. Do not rename old
+> plans just to satisfy the new convention.
 
 ### Canonical schema (single source of truth — all readers reference this, never redefine it)
 ```json
 {
   "schema_version": 1,
-  "plan_id": "string",
+  "plan_id": "string — the plan's slug (== plan filename stem)",
   "generated_at": "ISO-8601 string",
-  "source_plan_path": "plans/NNN-*.md",
+  "source_plan_path": "<PLAN_DIR>/<slug>.md",
   "git_head": "short sha (best-effort, may be omitted)",
   "research_scope": "one-line description",
   "relevant_files": [{ "path": "string", "purpose": "string", "confidence": 0.0 }],
@@ -116,6 +133,9 @@ matches the plan's number, e.g. `071`.
   "reuse_notes": [{ "path": "string", "trust": "high | low" }]
 }
 ```
+
+`source_plan_path` is retained even though it usually reduces to `<PLAN_DIR>/<plan_id>.md`: for legacy
+`NNN-*` plans the stem and the `plan_id` differ, so the explicit path is what still resolves them.
 
 `confidence` 0.0–1.0 (1.0 = directly verified this session). `trust: high` = verified this session, safe
 to rely on; `trust: low` = inferred, re-verify before relying.
@@ -127,8 +147,8 @@ no tech stack, architecture, or general conventions.
 ### Write procedure
 1. Synthesize the object above from `explore`'s findings.
 2. Validate it: it must parse (e.g. PowerShell `ConvertFrom-Json`) **and** contain the required
-   top-level keys (`schema_version`, `plan_id`, `relevant_files`).
-3. On success → write/overwrite `<DIGEST_DIR>/<plan-id>.json`.
+   top-level keys (`schema_version`, `plan_id`, `relevant_files`). `plan_id` must equal the plan's slug.
+3. On success → write/overwrite `<DIGEST_DIR>/<slug>.json`.
 4. On failure → write **no** digest and proceed search-based. The digest is advisory, never required.
 
 ### Conditional creation (trigger) — narrow
@@ -153,9 +173,10 @@ Advisory, not exclusive.
 
 ### Lifecycle / staleness
 A digest is **stale** when the plan materially changed, relevant files changed, the digest predates the
-working branch, or a reviewer finds a mismatch — refresh it. When the plan is **completed, abandoned, or
-superseded**, archive or delete its digest (e.g. remove `<DIGEST_DIR>/<plan-id>.json` when the plan moves
-to the plan archive).
+working branch, or a reviewer finds a mismatch — refresh it. When the plan's frontmatter `status`
+reaches **`complete`, `abandoned`, or `superseded`**, archive or delete its digest (e.g. remove
+`<DIGEST_DIR>/<slug>.json` when the plan moves to `<PLAN_DIR>/archive/`). A non-null `superseded_by`
+is the same signal.
 
 ## Phase 4: Pre-build gate — `rubber-duck`
 

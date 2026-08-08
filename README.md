@@ -37,7 +37,7 @@ agent-fleet/
 |-------|----------|
 | plan | `/plan` mode (its human approval doubles as the pre-build gate), or `plan-management` on a cold start |
 | research | `explore` — non-trivial plans only |
-| digest | the primary writes `plans/digests/<plan-id>.json` — multi-session plans only |
+| digest | the primary writes `plans/digests/<slug>.json` — multi-session plans only |
 | pre-build gate | `rubber-duck` — only when the plan was *not* `/plan`-approved |
 | execute | the primary; optionally fanned out to parallel sessions for independent tasks |
 | evidence | `code-review` + `security-review` + `explore` in parallel, then `task` |

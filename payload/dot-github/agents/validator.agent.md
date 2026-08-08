@@ -29,7 +29,7 @@ Every validation report MUST include a **Quality Rubric** section scoring all 6 
 | `security-review` findings | native `security-review` agent (**conditional**) | **S** |
 | Test / coverage output | native `task` agent running `TEST_COMMAND` / `COVERAGE_COMMAND` | **R** |
 | Convention/pattern check | native `explore` agent | **A**, **F** |
-| Research digest path | `<DIGEST_DIR>/<plan-id>.json` (advisory, may be absent) | context |
+| Research digest path | `<DIGEST_DIR>/<slug>.json` (advisory, may be absent) | context |
 
 Any input may legitimately be **absent**, and the orchestrator says why. Handle it explicitly:
 - **`security-review` not run** ("no sensitive surface in diff") → score **S** by inspection. Do not
