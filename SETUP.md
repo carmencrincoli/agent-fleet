@@ -70,10 +70,10 @@ single source of truth the fleet reads for paths and commands. Detect the stack 
    `cargo test`), etc.
 2. **Identify source + test dirs.** Where does shippable code live (`src/`, `app/`, `lib/`, `cmd/`…)?
    Where do tests live (`tests/`, `__tests__/`, `*_test.go`…)?
-3. **Set** `SOURCE_DIRS`, `TEST_DIRS`, `TEST_COMMAND`, `COVERAGE_COMMAND`, `COVERAGE_FLOOR`, `LINT_COMMAND`.
-4. **No tests?** Set `TEST_COMMAND` and `COVERAGE_COMMAND` to `N/A`. The fleet then skips the test gate and
+3. **Set** `SOURCE_DIRS`, `TEST_DIRS`, `TEST_COMMAND`, `COVERAGE_COMMAND`, `COVERAGE_FLOOR`, `LINT_COMMAND`.4. **No tests?** Set `TEST_COMMAND` and `COVERAGE_COMMAND` to `N/A`. The fleet then skips the test gate and
    the validator judges Robustness by inspection.
-5. Leave `PLAN_DIR` / `DIGEST_DIR` as defaults unless the project already has a different plan convention.
+5. Leave `PLAN_DIR` / `DIGEST_DIR` / `SPIKE_DIR` as defaults unless the project already has a different
+   plan or docs convention.
 
 Confirm with the human if the stack is ambiguous. **No other file needs editing** — every other fleet file
 references `fleet-config` instead of hard-coding paths/commands.
@@ -98,8 +98,8 @@ If the target already has a fleet:
               (Join-Path $dest ".github\agents\critic.agent.md") -Force -ErrorAction SilentlyContinue
   ```
 - **`fleet-config.instructions.md`**: if it already exists, KEEP the existing values; only add any new keys
-  introduced by this version. Never overwrite the human's configured paths/commands. (Fleet 2.x adds
-  **no** new keys — leave it entirely alone.)
+  introduced by this version. Never overwrite the human's configured paths/commands.
+  **2.1.x adds one key: `SPIKE_DIR`** (default `docs/spikes/`) — append it, change nothing else.
 - **Agent file / skills / rubric / `fleet-capabilities`**: these are the upgrade payload — overwrite them
   with the new versions, but first check `git diff` for any local customizations the human made and
   preserve them (ask if unsure).
@@ -145,8 +145,8 @@ both alone.
    `tools`); each `SKILL.md` has `name` + `description`; each `*.instructions.md` has `description`.
 2. **Retired agents are gone**: no `planner.agent.md`, `researcher.agent.md`, or `critic.agent.md`
    remains under `.github/agents/`. `validator.agent.md` should be the only file there.
-3. **Config resolves**: `fleet-config.instructions.md` has concrete values (no leftover placeholders) and
-   the `TEST_COMMAND` actually runs in this repo (or is `N/A`).
+3. **Config resolves**: `fleet-config.instructions.md` has concrete values (no leftover placeholders),
+   includes `SPIKE_DIR`, and the `TEST_COMMAND` actually runs in this repo (or is `N/A`).
 4. **Cross-references resolve**: every fleet file path referenced by another fleet file exists.
 5. **Digest parses**: write a tiny sample digest and confirm it parses (e.g. PowerShell `ConvertFrom-Json`)
    with keys `schema_version`, `plan_id`, `relevant_files` — and that `plan_id` matches its filename stem.
@@ -190,3 +190,12 @@ Report what you installed, the `fleet-config` values you set, and anything the h
   contract in `fleet-loop/SKILL.md` if you want a parseable verdict).
 - The research **digest** is written to `<DIGEST_DIR>/<slug>.json` for **multi-session plans only**;
   it's advisory — readers consult it first but still search when it's thin or stale.
+
+### Periodic maintenance — keeping bindings current (not part of any fleet run)
+The fleet binds phases to native agents, so it stays current only if someone checks whether better
+natives have shipped. On a cadence — or when a phase feels weak — run the `awesome-copilot` suggestion
+skills (`suggest-awesome-github-copilot-agents` / `-skills` / `-instructions`) against the repo, then
+evaluate candidates using the adoption procedure in `fleet-capabilities.instructions.md`.
+
+**Do not wire this into the loop.** It is repo-wide discovery unrelated to the mission in flight;
+running it per fleet pass buys nothing and costs a marketplace scan every time.

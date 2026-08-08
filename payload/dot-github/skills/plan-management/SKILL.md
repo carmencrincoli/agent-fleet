@@ -70,6 +70,7 @@ branch: carmencr-microsoft-reduce-uacm-startup
 supersedes: []                          # slugs
 superseded_by: null                     # slug
 depends_on: []                          # plan-level deps (distinct from task-level `Depends on:`)
+spike: null                             # spike filename stem, if this plan came from one
 ---
 ```
 
@@ -84,11 +85,27 @@ depends_on: []                          # plan-level deps (distinct from task-le
 | `created` / `started` / `completed` | ordering derivation (above) |
 | `superseded_by` | digest lifecycle (a superseded plan's digest is archived) |
 | `depends_on` | **before starting a plan, confirm every slug listed here has `status: complete`** |
+| `spike` | **read the spike's `## Decision` before revising this plan**, and cite it when `rubber-duck` challenges an assumption the spike already settled — a closed decision should not be re-litigated |
 | `supersedes` | human provenance only — the reverse index of `superseded_by`, for reconstructing history |
 | `branch` | human provenance only — records the *primary* branch. When work is fanned out across sessions there will be additional branches this field does not capture. |
 
 `status` is a **state**, not a location. A completed plan keeps `status: complete` and is *moved* to
 `<PLAN_DIR>/archive/`; there is no `archived` status.
+
+#### Spike documents use a different status vocabulary — map, don't merge
+Plans created from a Phase 0 spike reference it via `spike:`. The spike document lives in `<SPIKE_DIR>`
+and is produced by the **vendored `create-technical-spike` skill**, whose template is not ours to edit —
+local changes would be clobbered the next time that plugin updates. So translate at the boundary rather
+than trying to unify:
+
+| Spike `status` | Plan `status` |
+|----------------|---------------|
+| `🔴 Not Started` | (no plan yet) |
+| `🟡 In Progress` | (no plan yet — the decision isn't made) |
+| `🟢 Complete` | plan may be written; `draft` → `in-progress` → `complete` from there |
+
+What *does* already line up, and should stay that way: kebab-case filenames, and the shared `title` and
+`created` keys. Only the `status` values differ.
 
 ### 3. Plan output contract (required)
 Every task MUST declare its dependencies and the files it will touch. Together these form the
@@ -118,6 +135,7 @@ branch: null
 supersedes: []
 superseded_by: null
 depends_on: []
+spike: null                    # spike filename stem, if this plan came from a Phase 0 spike
 ---
 
 # [Title]

@@ -23,6 +23,7 @@ to match the local project, and the whole fleet adapts.
 | `LINT_COMMAND` | `N/A` | Optional pre-commit lint/format (e.g. `ruff check . && ruff format --check .`). Or `N/A`. |
 | `PLAN_DIR` | `plans/` | Where plans live, as kebab-case slug files (`plans/<slug>.md` — no number prefix; ordering lives in plan frontmatter). |
 | `DIGEST_DIR` | `plans/digests/` | Where research digests are written (`<DIGEST_DIR>/<slug>.json`). |
+| `SPIKE_DIR` | `docs/spikes/` | Where Phase 0 technical-spike decision documents are written. Only used when a spike runs, which is rare. |
 
 ## Examples for other stacks
 - **Go**: `SOURCE_DIRS=./...`, `TEST_COMMAND=go test ./...`, `COVERAGE_COMMAND=N/A`.

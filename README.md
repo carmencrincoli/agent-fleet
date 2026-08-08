@@ -31,10 +31,11 @@ agent-fleet/
 > expands it back to the real `.github/` in the target repo. `plans/` is copied as-is.
 
 ## The loop
-**Plan → Research → Digest → Pre-build gate → Execute → Evidence → Score**
+**(Spike) → Plan → Research → Digest → Pre-build gate → Execute → Evidence → Score**
 
 | Phase | Executor |
 |-------|----------|
+| spike *(rare)* | `create-technical-spike` + `research-technical-spike` — only when a blocking unknown makes acceptance criteria unwritable |
 | plan | `/plan` mode (its human approval doubles as the pre-build gate), or `plan-management` on a cold start |
 | research | `explore` — non-trivial plans only |
 | digest | the primary writes `plans/digests/<slug>.json` — multi-session plans only |
@@ -44,7 +45,8 @@ agent-fleet/
 | score | **`@validator`** — CEARFS PASS/FAIL per task |
 
 Bindings live in `fleet-capabilities.instructions.md`. **Adopting a better native is a one-row edit
-there** — not a rewrite of four agent files.
+there** — not a rewrite of four agent files. That file also records the read-only invariant for gate
+and evidence agents, options evaluated but left unbound, and how to discover new candidates.
 
 ## Install (two ways)
 
@@ -60,8 +62,8 @@ customized config; remove agents retired in 2.x).
 
 ## What you must configure
 Just `fleet-config.instructions.md`: `SOURCE_DIRS`, `TEST_DIRS`, `TEST_COMMAND`, `COVERAGE_COMMAND`,
-`COVERAGE_FLOOR`, `LINT_COMMAND`, `PLAN_DIR`, `DIGEST_DIR`. Set the commands to `N/A` for repos with no test
-toolchain. See `SETUP.md` for per-stack examples (Go / Node / Rust / docs-only).
+`COVERAGE_FLOOR`, `LINT_COMMAND`, `PLAN_DIR`, `DIGEST_DIR`, `SPIKE_DIR`. Set the commands to `N/A` for
+repos with no test toolchain. See `SETUP.md` for per-stack examples (Go / Node / Rust / docs-only).
 
 ## Requirement
 The **GitHub Copilot app**, which provides the native agents and `/plan` mode the fleet binds to, plus

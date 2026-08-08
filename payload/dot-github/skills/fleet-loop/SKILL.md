@@ -15,6 +15,7 @@ custom agent.** This skill implements those bindings; it never redefines them.
 Sub-agents are stateless and cannot write files or run SQL — **only you** (the primary) persist
 artifacts and pass context into each delegation.
 
+0. **Spike** *(rare)* — `create-technical-spike` + `research-technical-spike` resolve a blocking unknown
 1. **Plan** — `/plan` mode (approved by the human), or `plan-management` on a cold start
 2. **Research** — `explore` gathers context
 3. **Digest** — *you* synthesize and write `<DIGEST_DIR>/<slug>.json` (multi-session plans only)
@@ -22,6 +23,8 @@ artifacts and pass context into each delegation.
 5. **Execute** — *you* implement each task (optionally fanned out to parallel sessions)
 6. **Evidence** — `code-review` / `security-review` / `explore` in parallel, then `task`
 7. **Score** — `@validator` judges CEARFS from that evidence; PASS/FAIL per task
+
+*(Phases are numbered by the list above; the digest is phase 3, the gate phase 4, and so on.)*
 
 ## Two entry paths
 Plan mode is **user-initiated** — the loop cannot put itself into `/plan`. So a plan reaches the loop
@@ -39,6 +42,12 @@ Record which path applied; the completion report states it.
 ```
 MAX_VALIDATE_RETRIES = 3
 MAX_CRITIC_CYCLES = 2
+
+Phase 0: if blocking_unknown_prevents_acceptance_criteria(mission):     # RARE
+             spike = create_technical_spike(question)                   # -> SPIKE_DIR
+             research_technical_spike(spike)                            # fills in the Decision
+             revert any prototype files; working tree must be clean
+             # the decision now feeds Phase 1
 
 Phase 1: if plan was approved via /plan:  plan = approved_plan; path = A
          else:                            plan = plan_management(mission); path = B
@@ -71,6 +80,53 @@ Phase 7: result = @validator(plan, evidence)
 
 ---
 
+## Phase 0: Spike (rare — skip by default)
+
+**The loop assumes a plan can be written.** When it can't — unproven feasibility, an unresolved
+technical decision, an unknown third-party API — planning on guesses produces acceptance criteria that
+cannot be verified. Phase 0 exists for exactly that case.
+
+### Gate — run ONLY when a blocking unknown prevents writing acceptance criteria
+Ask: *can I state, right now, how we would verify this work is done?* If yes, **skip Phase 0**.
+
+Run it when:
+- feasibility is genuinely unproven (not merely unfamiliar), **or**
+- a technical decision with materially different implementations is unresolved, **or**
+- an external API/platform capability is unknown and the plan's shape depends on the answer.
+
+**Do not run it** for ordinary "I need context" — that is Phase 2 (`explore`). A spike that does not
+end in a **decision** has failed; note it and skip with one line
+("Phase 0 skipped: no blocking unknown").
+
+### Procedure
+1. `create-technical-spike` writes a time-boxed spike document to `<SPIKE_DIR>` (see `fleet-config`;
+   default `docs/spikes/`), named `[category]-[short-description]-spike.md`.
+2. `research-technical-spike` investigates and fills in **Investigation Results** and **Decision**.
+3. **Resolve into a plan.** The spike's `## Decision` → `### Recommendation` is the input to Phase 1;
+   the plan records `spike: <spike-filename-stem>` in its frontmatter for decision provenance.
+4. Proceed to Phase 1 normally. Phase 0 never implements the decision it reaches.
+
+### Containment (required)
+`research-technical-spike` declares `edit` **and** `execute` — unlike every gate and evidence binding,
+it can write files and run commands. That is legitimate (its deliverable *is* a document), but it must
+be contained or spike leftovers end up in the diff `@validator` scores, breaking the
+single-implementer invariant:
+
+- **Writes stay in `<SPIKE_DIR>`.** The spike document is the only artifact Phase 0 may leave behind.
+- **Prototypes are throwaway.** Revert scratch files, harnesses, and scaffolding before Phase 1.
+  Verify with `git status` — the working tree must be clean when planning starts.
+- **Never let a spike prototype become the implementation.** It answered a question; Phase 5 writes the
+  real thing.
+
+### Sequencing against entry paths
+- **Path B (cold start)** — this is where Phase 0 earns its place: you are authoring the plan and hit
+  the unknown yourself.
+- **Path A (`/plan`-approved)** — normally skip. Plan mode asks clarifying questions, so a human has
+  already resolved or accepted the unknowns. Run Phase 0 only if the approved plan **explicitly calls
+  for a spike**.
+
+---
+
 ## Phase 1: Planning
 
 **Path A (preferred).** The user planned via `/plan` and approved through `exit_plan_mode`. Use that
@@ -88,6 +144,9 @@ task. If it does not, fix that before proceeding.
 - **Implementation order comes from frontmatter `completed`** (falling back to `started`, then
   `created`) — **never** from the filename, which carries no ordering information by design.
 - Before starting, check the plan's `depends_on`: every slug listed must have `status: complete`.
+- If the plan carries **`spike:`**, read that spike's `## Decision` section before revising the plan —
+  and cite it if `rubber-duck` challenges an assumption the spike already settled. A closed decision
+  should not be re-litigated from scratch.
 - Keep `status` current (`draft` → `in-progress` → `complete`). The digest lifecycle reads it.
 - Legacy `NNN-*.md` plans are still readable; do not rename them. See `plan-management` for the naming
   rules, frontmatter field set, and collision recovery.
@@ -238,8 +297,10 @@ Do NOT raise style or formatting nits — that is the validator's F dimension.
 
 ### On `blocking`
 Revise the plan using: **original mission + current plan + blocking findings + digest path**. If the
-revision changes research scope or touched files, re-run `explore` and refresh the digest before
-continuing. **Bound: max 2 revision cycles**, then stop and surface the impasse to the user.
+plan carries `spike:` and a finding contests something that spike already settled, answer with the
+spike's Decision rather than reopening it. If the revision changes research scope or touched files,
+re-run `explore` and refresh the digest before continuing. **Bound: max 2 revision cycles**, then stop
+and surface the impasse to the user.
 
 ### On `warning` / `pass`
 Continue to execution; record any warnings.
@@ -340,6 +401,7 @@ returns PASS/FAIL per task with evidence.
 Plan: [title]              Entry path: [A human-approved | B cold start]
 Tasks: [X/X passed]        Execution: [serial | fan-out across N sessions]
 Gate cycles: [N]           Validate retries: [N]
+Spike: [none | <spike-stem> — decision that shaped the plan]
 Evidence: [code-review ✓ | security-review skipped — no sensitive surface | task ✓ | explore ✓]
 Summary: [one-line description of what was done]
 ```

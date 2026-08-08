@@ -13,11 +13,16 @@ Authoritative table: `fleet-capabilities.instructions.md`. Short form:
 
 | Phase | Executor | Role |
 |-------|----------|------|
+| spike *(rare)* | `create-technical-spike` + `research-technical-spike` | Resolve a blocking unknown into a decision — only when acceptance criteria can't be written |
 | plan | `/plan` mode → `exit_plan_mode`, or `plan-management` on a cold start | Plan with acceptance criteria, `Depends on:`, `Files:` |
 | research | `explore` | Gather context; non-trivial plans only |
 | pre-build gate | `rubber-duck` | Assumptions, scope, YAGNI, coherence → `pass\|warning\|blocking` |
 | evidence | `code-review` (C,E) · `security-review` (S) · `explore` (A,F) · `task` (R) | Supply evidence to the judge |
 | score | **`@validator`** | CEARFS PASS/FAIL per task — never fixes |
+
+**Gate and evidence agents must be read-only.** An edit-capable agent bound to those phases could
+"fix" the work it is judging, and `@validator` would score contaminated output. Verify a candidate's
+declared `tools` before binding — see `fleet-capabilities.instructions.md`.
 
 **Pre-build vs post-build**: `rubber-duck` is the **pre-build** gate (is the plan right + simple?) and
 runs only when the plan was *not* human-approved via `/plan` and the trigger policy fires.
