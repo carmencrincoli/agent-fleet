@@ -17,6 +17,7 @@ from the repo and fix it here.
 | `COVERAGE_COMMAND` | `TODO` | Checks coverage. `N/A` if there is none, or if only CI checks it. |
 | `LINT_COMMAND` | `TODO` | Checks lint and formatting without changing files. `N/A` if there is none. |
 | `PLAN_DIR` | `plans/` | Where plans and decisions that outlive a session are kept. |
+| `REVIEW_RULES` | `N/A` | Path to this repo's list of known failure modes, which `pre-push-review` checks for. `N/A` if there is none. |
 
 ## Local rules
 
